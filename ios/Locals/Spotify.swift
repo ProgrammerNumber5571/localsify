@@ -37,8 +37,8 @@ final class Spotify {
     }
 
     func connect(with browser: WebAuthenticationSession) async {
-    let challenge = makeChallenge(verifier)
     let verifier = makeVerifier()
+    let challenge = makeChallenge(verifier)
 
     do {
         let answer = try await browser.authenticate(
