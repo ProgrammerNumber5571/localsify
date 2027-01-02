@@ -38,15 +38,27 @@ final class Spotify {
         return parts.url!
     }
 
-        private func exchange(_ code: String, verifier: String) async throws -> Token {
-        var form = URLComponents()
-        form.queryItems = [
+    private func exchange(_ code: String, verifier: String) async throws -> Token {
+        try await askToken([
             URLQueryItem(name: "grant_type", value: "authorization_code"),
             URLQueryItem(name: "code", value: code),
             URLQueryItem(name: "redirect_uri", value: redirect),
             URLQueryItem(name: "client_id", value: clientID),
             URLQueryItem(name: "code_verifier", value: verifier),
-        ]
+        ])
+    }
+
+    private func refresh(_ saved: String) async throws -> Token {
+        try await askToken([
+            URLQueryItem(name: "grant_type", value: "refresh_token"),
+            URLQueryItem(name: "refresh_token", value: saved),
+            URLQueryItem(name: "client_id", value: clientID),
+        ])
+    }
+
+    private func askToken(_ fields: [URLQueryItem]) async throws -> Token {
+        var form = URLComponents()
+        form.queryItems = fields
 
         var request = URLRequest(url: URL(string: "https://accounts.spotify.com/api/token")!)
         request.httpMethod = "POST"
@@ -77,7 +89,24 @@ final class Spotify {
         return try decoder.decode(Profile.self, from: data)
     }
 
+    private func use(_ key: Token) async throws {
+        token = key
+        if let fresh = key.refreshToken { Keychain.save(fresh) }
+        profile = try await loadProfile(key)
+    }
+
+    func restore() async {
+        guard token == nil, let saved = Keychain.load() else { return }
+        do {
+            let key = try await refresh(saved)
+            try await use(key)
+        } catch {
+            problem = error.localizedDescription
+        }
+    }
+
     func connect(with browser: WebAuthenticationSession) async {
+    problem = nil
     let verifier = makeVerifier()
     let challenge = makeChallenge(verifier)
 
@@ -90,8 +119,7 @@ final class Spotify {
         code = items?.first { $0.name == "code" }?.value
         if let code {
             let key = try await exchange(code, verifier: verifier)
-            token = key
-            profile = try await loadProfile(key)
+            try await use(key)
         }
     } catch {
         problem = error.localizedDescription
@@ -102,7 +130,7 @@ final class Spotify {
 struct Token: Decodable {
     let accessToken: String
     let expiresIn: Int
-    let refreshToken: String
+    let refreshToken: String?
 }
 
 struct Profile: Decodable {

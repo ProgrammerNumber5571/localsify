@@ -18,6 +18,7 @@ struct LocalsApp: App {
 
 struct RootView: View {
     @Environment(Player.self) private var player
+    @Environment(Spotify.self) private var spotify
     @AppStorage("server") private var address = ""
     @AppStorage("welcomed") private var welcomed = false
 
@@ -34,6 +35,7 @@ struct RootView: View {
         .task {
             if !address.isEmpty { await player.connect(to: address) }
         }
+        .task { await spotify.restore() }
     }
 }
 
