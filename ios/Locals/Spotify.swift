@@ -10,6 +10,7 @@ final class Spotify {
     private(set) var code: String?
     private(set) var problem: String?
     private(set) var token: Token?
+    private(set) var profile: Profile?
 
     private func makeVerifier() -> String {
         let letters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
@@ -62,6 +63,20 @@ final class Spotify {
         return try decoder.decode(Token.self, from: data)
     }
 
+        private func loadProfile(_ token: Token) async throws -> Profile {
+        var request = URLRequest(url: URL(string: "https://api.spotify.com/v1/me")!)
+        request.setValue("Bearer \(token.accessToken)", forHTTPHeaderField: "Authorization")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw SaveError(text: "Can't load your Spotify profile.")
+        }
+
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode(Profile.self, from: data)
+    }
+
     func connect(with browser: WebAuthenticationSession) async {
     let verifier = makeVerifier()
     let challenge = makeChallenge(verifier)
@@ -74,8 +89,10 @@ final class Spotify {
         let items = URLComponents(url: answer, resolvingAgainstBaseURL: false)?.queryItems
         code = items?.first { $0.name == "code" }?.value
         if let code {
-    token = try await exchange(code, verifier: verifier)
-}
+            let key = try await exchange(code, verifier: verifier)
+            token = key
+            profile = try await loadProfile(key)
+        }
     } catch {
         problem = error.localizedDescription
     }
@@ -86,4 +103,13 @@ struct Token: Decodable {
     let accessToken: String
     let expiresIn: Int
     let refreshToken: String
+}
+
+struct Profile: Decodable {
+    let displayName: String?
+    let images: [Picture]
+}
+
+struct Picture: Decodable {
+    let url: URL
 }
