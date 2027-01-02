@@ -9,6 +9,7 @@ final class Spotify {
     private let redirect = "localsmusic://callback"
     private(set) var code: String?
     private(set) var problem: String?
+    private(set) var token: Token?
 
     private func makeVerifier() -> String {
         let letters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
@@ -36,6 +37,31 @@ final class Spotify {
         return parts.url!
     }
 
+        private func exchange(_ code: String, verifier: String) async throws -> Token {
+        var form = URLComponents()
+        form.queryItems = [
+            URLQueryItem(name: "grant_type", value: "authorization_code"),
+            URLQueryItem(name: "code", value: code),
+            URLQueryItem(name: "redirect_uri", value: redirect),
+            URLQueryItem(name: "client_id", value: clientID),
+            URLQueryItem(name: "code_verifier", value: verifier),
+        ]
+
+        var request = URLRequest(url: URL(string: "https://accounts.spotify.com/api/token")!)
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.httpBody = form.percentEncodedQuery?.data(using: .utf8)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw SaveError(text: "Spotify didn't give a key.")
+        }
+
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode(Token.self, from: data)
+    }
+
     func connect(with browser: WebAuthenticationSession) async {
     let verifier = makeVerifier()
     let challenge = makeChallenge(verifier)
@@ -47,8 +73,17 @@ final class Spotify {
         )
         let items = URLComponents(url: answer, resolvingAgainstBaseURL: false)?.queryItems
         code = items?.first { $0.name == "code" }?.value
+        if let code {
+    token = try await exchange(code, verifier: verifier)
+}
     } catch {
         problem = error.localizedDescription
     }
 }
+}
+
+struct Token: Decodable {
+    let accessToken: String
+    let expiresIn: Int
+    let refreshToken: String
 }

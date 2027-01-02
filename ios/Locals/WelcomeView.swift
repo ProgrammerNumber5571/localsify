@@ -26,7 +26,7 @@ struct WelcomeView: View {
                 Button {
     Task { await spotify.connect(with: browser) }
 } label: {
-    Text(spotify.code == nil ? "Connect Spotify" : "Connected ✓")
+    Text(spotify.token == nil ? "Connect Spotify" : "Connected ✓")
         .frame(maxWidth: .infinity)
 }
 .buttonStyle(.glass)
