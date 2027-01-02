@@ -33,7 +33,7 @@ struct Changes {
 }
 
 pub async fn edit(headers: HeaderMap, form: Multipart) -> Result<StatusCode, Problem> {
-    if !headers.contains_key("x-localsify") {
+    if !headers.contains_key("x-locals") {
         return Err((StatusCode::FORBIDDEN, "Forbidden".to_string()));
     }
 

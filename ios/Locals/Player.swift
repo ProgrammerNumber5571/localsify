@@ -51,7 +51,7 @@ final class Player {
         setUpLockScreen()
     }
 
-    // MARK: Сервер
+    // MARK: SERVER
 
     func connect(to address: String) async {
         guard let url = Self.serverURL(address) else {
@@ -103,9 +103,8 @@ final class Player {
             .appending(queryItems: [URLQueryItem(name: "v", value: String(coverVersion))])
     }
 
-    // MARK: Редактирование
+    // MARK: EDITS
 
-    // Отправляет правки на сервер, он записывает их в mp3
     func save(_ song: Song, title: String, artist: String, album: String, cover: Data?) async throws {
         guard let server else { throw SaveError(text: "Not connected to the server.") }
 
@@ -127,7 +126,7 @@ final class Player {
         var request = URLRequest(url: server.appending(path: "edit"))
         request.httpMethod = "POST"
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        request.setValue("1", forHTTPHeaderField: "x-localsify")
+        request.setValue("1", forHTTPHeaderField: "x-locals")
 
         let (answer, response) = try await URLSession.shared.upload(for: request, from: body)
         guard (response as? HTTPURLResponse)?.statusCode == 204 else {
@@ -151,7 +150,7 @@ final class Player {
         Task { await loadCover(for: current) }
     }
 
-    // MARK: Очередь
+    // MARK: QUEUE
 
     func pick(_ song: Song) {
         current = song
@@ -209,7 +208,7 @@ final class Player {
         buildQueue()
     }
 
-    // MARK: Воспроизведение
+    // MARK: PLAYER
 
     private func start(_ song: Song) {
         guard let server else { return }
@@ -276,7 +275,7 @@ final class Player {
         updateLockScreen()
     }
 
-    // MARK: Экран блокировки
+    // MARK: SCREEN BLOCK
 
     private func setUpLockScreen() {
         let center = MPRemoteCommandCenter.shared()
